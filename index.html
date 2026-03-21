@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>顧客管理</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#0f172a;color:#e2e8f0;font-family:'Segoe UI',sans-serif;min-height:100vh;padding:16px}
+.container{max-width:1000px;margin:0 auto}
+h1{font-size:1.5rem;color:#38bdf8;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.toolbar{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.toolbar input{flex:1;min-width:200px;padding:8px 12px;background:#1e293b;border:1px solid #334155;border-radius:8px;color:#e2e8f0;font-size:.9rem}
+.toolbar input:focus{outline:none;border-color:#38bdf8}
+.btn{padding:8px 16px;border:none;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:600;transition:all .2s}
+.btn-primary{background:#38bdf8;color:#0f172a}.btn-primary:hover{background:#7dd3fc}
+.btn-danger{background:#ef4444;color:#fff}.btn-danger:hover{background:#f87171}
+.btn-sm{padding:4px 10px;font-size:.75rem}
+.btn-edit{background:#8b5cf6;color:#fff}.btn-edit:hover{background:#a78bfa}
+#formPanel{background:#1e293b;border-radius:12px;padding:16px;margin-bottom:16px;display:none;border:1px solid #334155}
+#formPanel.show{display:block}
+#formPanel h2{font-size:1rem;margin-bottom:12px;color:#38bdf8}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.form-group label{display:block;font-size:.75rem;color:#94a3b8;margin-bottom:3px}
+.form-group input,.form-group textarea{width:100%;padding:7px 10px;background:#0f172a;border:1px solid #334155;border-radius:6px;color:#e2e8f0;font-size:.85rem}
+.form-group textarea{resize:vertical;height:60px}
+.form-actions{margin-top:10px;display:flex;gap:8px}
+table{width:100%;border-collapse:collapse;background:#1e293b;border-radius:12px;overflow:hidden}
+th{background:#334155;padding:10px;text-align:left;font-size:.8rem;color:#94a3b8;cursor:pointer;user-select:none}
+th:hover{color:#38bdf8}
+td{padding:8px 10px;border-bottom:1px solid #1e293b;font-size:.85rem}
+tr:nth-child(even){background:#1e293b80}
+tr:hover{background:#334155}
+.empty{text-align:center;padding:30px;color:#64748b;font-size:.9rem}
+.count{font-size:.8rem;color:#64748b;margin-bottom:6px}
+@media(max-width:600px){.form-grid{grid-template-columns:1fr}table{font-size:.75rem}td,th{padding:6px}}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>顧客管理</h1>
+  <div class="toolbar">
+    <input type="text" id="search" placeholder="名前・メール・会社で検索..." oninput="renderTable()">
+    <button class="btn btn-primary" onclick="showForm()">+ 新規顧客</button>
+  </div>
+  <div id="formPanel">
+    <h2 id="formTitle">新規顧客</h2>
+    <div class="form-grid">
+      <div class="form-group"><label>名前 *</label><input id="fName"></div>
+      <div class="form-group"><label>メール</label><input id="fEmail" type="email"></div>
+      <div class="form-group"><label>電話</label><input id="fPhone"></div>
+      <div class="form-group"><label>会社</label><input id="fCompany"></div>
+      <div class="form-group" style="grid-column:1/-1"><label>メモ</label><textarea id="fNotes"></textarea></div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" onclick="saveCustomer()">保存</button>
+      <button class="btn" style="background:#475569;color:#fff" onclick="hideForm()">キャンセル</button>
+    </div>
+  </div>
+  <div class="count" id="count"></div>
+  <table><thead><tr>
+    <th onclick="sortBy('name')">名前</th><th onclick="sortBy('email')">メール</th>
+    <th onclick="sortBy('phone')">電話</th><th onclick="sortBy('company')">会社</th>
+    <th>メモ</th><th>操作</th>
+  </tr></thead><tbody id="tbody"></tbody></table>
+</div>
+<script>
+let customers=JSON.parse(localStorage.getItem('crm_customers')||'[]');
+let editId=null,sortKey='name',sortAsc=true;
+
+function save(){localStorage.setItem('crm_customers',JSON.stringify(customers))}
+function showForm(id){
+  editId=id||null;
+  const p=document.getElementById('formPanel');p.classList.add('show');
+  document.getElementById('formTitle').textContent=id?'顧客を編集':'新規顧客';
+  if(id){const c=customers.find(x=>x.id===id);if(c){
+    document.getElementById('fName').value=c.name;document.getElementById('fEmail').value=c.email;
+    document.getElementById('fPhone').value=c.phone;document.getElementById('fCompany').value=c.company;
+    document.getElementById('fNotes').value=c.notes;
+  }}else{['fName','fEmail','fPhone','fCompany','fNotes'].forEach(x=>document.getElementById(x).value='')}
+}
+function hideForm(){document.getElementById('formPanel').classList.remove('show');editId=null}
+function saveCustomer(){
+  const name=document.getElementById('fName').value.trim();
+  if(!name){alert('名前を入力してください');return}
+  const data={name,email:document.getElementById('fEmail').value.trim(),phone:document.getElementById('fPhone').value.trim(),
+    company:document.getElementById('fCompany').value.trim(),notes:document.getElementById('fNotes').value.trim()};
+  if(editId){const c=customers.find(x=>x.id===editId);Object.assign(c,data)}
+  else{data.id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);data.created=new Date().toISOString();customers.push(data)}
+  save();hideForm();renderTable();
+}
+function deleteCustomer(id){if(confirm('この顧客を削除しますか?')){customers=customers.filter(x=>x.id!==id);save();renderTable()}}
+function sortBy(key){if(sortKey===key)sortAsc=!sortAsc;else{sortKey=key;sortAsc=true}renderTable()}
+
+function renderTable(){
+  const q=document.getElementById('search').value.toLowerCase();
+  let list=customers.filter(c=>!q||[c.name,c.email,c.company].some(f=>(f||'').toLowerCase().includes(q)));
+  list.sort((a,b)=>{const v=(a[sortKey]||'').localeCompare(b[sortKey]||'');return sortAsc?v:-v});
+  document.getElementById('count').textContent=`${list.length} 件の顧客`;
+  const tbody=document.getElementById('tbody');
+  if(!list.length){tbody.innerHTML='<tr><td colspan="6" class="empty">顧客がいません</td></tr>';return}
+  tbody.innerHTML=list.map(c=>`<tr>
+    <td><strong>${esc(c.name)}</strong></td><td>${esc(c.email)}</td><td>${esc(c.phone)}</td>
+    <td>${esc(c.company)}</td><td>${esc(c.notes?.slice(0,30))}</td>
+    <td><button class="btn btn-edit btn-sm" onclick="showForm('${c.id}')">編集</button>
+    <button class="btn btn-danger btn-sm" onclick="deleteCustomer('${c.id}')">削除</button></td></tr>`).join('');
+}
+function esc(s){if(!s)return'';const d=document.createElement('div');d.textContent=s;return d.innerHTML}
+renderTable();
+</script>
+</body>
+</html>
